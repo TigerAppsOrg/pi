@@ -44,7 +44,11 @@ export function parseToolPart(part: any): ToolView | null {
   }
 
   const output = part.output ?? part.result;
-  const { data, errorText } = extractPayload(output);
+  // TigerMenus can flag a failed hall while returning menus for the others.
+  const { data, errorText } = extractPayload(
+    output,
+    app === "tigermenus" && base === "get_menu"
+  );
 
   return {
     toolName,
@@ -58,7 +62,7 @@ export function parseToolPart(part: any): ToolView | null {
 }
 
 /** Digs the JSON payload out of an MCP result envelope (or plain output). */
-function extractPayload(output: unknown): {
+function extractPayload(output: unknown, preserveErrorData = false): {
   data: unknown;
   errorText: string | null;
 } {
@@ -70,14 +74,23 @@ function extractPayload(output: unknown): {
     const o = output as {
       content?: Array<{ type?: string; text?: string }>;
       isError?: boolean;
+      structuredContent?: unknown;
     };
     if (Array.isArray(o.content)) {
       const text = o.content
         .filter((c) => c?.type === "text" && typeof c.text === "string")
         .map((c) => c.text)
         .join("\n");
-      if (o.isError) return { data: null, errorText: text || "Tool failed" };
-      return { data: tryJson(text), errorText: null };
+      if (o.isError) {
+        return {
+          data: preserveErrorData ? o.structuredContent ?? tryJson(text) : null,
+          errorText: text || "Tool failed",
+        };
+      }
+      return {
+        data: preserveErrorData ? o.structuredContent ?? tryJson(text) : tryJson(text),
+        errorText: null,
+      };
     }
     return { data: output, errorText: null };
   }
@@ -1192,6 +1205,7 @@ export const APP_INK: Record<AppKey, string> = {
   path: "var(--hl-violet)",
   snatch: "var(--hl-pink)",
   tigerinbox: "var(--hl-lemon)",
+  tigermenus: "var(--hl-orange)",
   gcal: "var(--hl-mint)",
 };
 
@@ -1225,6 +1239,64 @@ export function ownerInk(
 ): string {
   const owner = ownerOf(view);
   return owner ? APP_INK[owner] : fallback;
+}
+
+/* ── web search ──────────────────────────────────────────────────── */
+
+/** Claude's web search tool (see WEB_TOOLS in server/pi.ts). */
+export const WEB_SEARCH_TOOL = "web_search";
+
+export type WebResult = { url: string; title: string; site: string };
+
+export type WebSearchView = {
+  /** What PI searched for, when the call carried it. */
+  query: string | null;
+  results: WebResult[];
+};
+
+/**
+ * The query and the pages a web search came back with, deduplicated and
+ * limited to plain http(s) links. Null for any other tool. A failed search
+ * has no results array, so it reads as zero results here.
+ */
+export function extractWebSearch(
+  view: Pick<ToolView, "base" | "input" | "data">
+): WebSearchView | null {
+  if (view.base !== WEB_SEARCH_TOOL) return null;
+  const input = view.input as { query?: unknown } | null | undefined;
+  const query =
+    typeof input?.query === "string" && input.query.trim()
+      ? input.query.trim()
+      : null;
+  const results: WebResult[] = [];
+  const seen = new Set<string>();
+  for (const row of Array.isArray(view.data) ? view.data : []) {
+    const { url, title } = (row ?? {}) as { url?: unknown; title?: unknown };
+    if (typeof url !== "string" || seen.has(url)) continue;
+    let site: string;
+    try {
+      const parsed = new URL(url);
+      if (parsed.protocol !== "https:" && parsed.protocol !== "http:") continue;
+      site = parsed.hostname.replace(/^www\./, "");
+    } catch {
+      continue;
+    }
+    seen.add(url);
+    results.push({
+      url,
+      title: typeof title === "string" && title.trim() ? title.trim() : site,
+      site,
+    });
+  }
+  return { query, results };
+}
+
+/**
+ * Who a tool call is credited to in front of a student: the web for a web
+ * search, otherwise the app that owns the data.
+ */
+export function sourceName(view: { base: string; app: AppKey | null }): string {
+  return view.base === WEB_SEARCH_TOOL ? "The web" : ownerName(view);
 }
 
 /* ── elicitation parts ───────────────────────────────────────────── */
