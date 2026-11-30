@@ -167,6 +167,10 @@ export function AppsPage({
               separate yes, even the ones TigerJunction could technically
               answer for.
             </p>
+            <p className="page-sub">
+              <a href="/connect">Use Princeton course tools in Claude</a>
+              . Manage its access separately from these app switches.
+            </p>
           </div>
 
           <div className="master-switch">
@@ -313,9 +317,10 @@ function AppRow({
         <h3 className="app-name">{app.name}</h3>
         <p className="app-blurb">{app.detail}</p>
         <p className="app-reads label-xs">
-          {app.personal
-            ? "reads things that are yours"
-            : "reads public course data"}
+          {app.dataAccessLabel ??
+            (app.personal
+              ? "reads things that are yours"
+              : "reads public course data")}
         </p>
         {note}
       </div>
