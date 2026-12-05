@@ -12,7 +12,7 @@ const READ_TOOLS: Record<Source, string[]> = {
   junction: [
     "search_courses", "get_course_details", "get_course_sections", "list_departments",
     "discover_courses", "list_terms", "compare_courses", "get_enrollment_stats",
-    "get_user_schedules", "get_schedule_details", "verify_schedule",
+    "get_course_demand", "get_user_schedules", "get_schedule_details", "verify_schedule",
   ],
   princetoncourses: [
     "get_course_evaluations", "find_top_rated_courses", "summarize_course_reviews",

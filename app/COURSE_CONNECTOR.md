@@ -39,11 +39,11 @@ Overlapping upstream tool catalogs cannot change a tool's designated source.
 
 | Source | Read access | Optional changes |
 | --- | --- | --- |
-| TigerJunction | Catalog search, details, sections, terms, departments, comparisons, enrollment statistics, own schedules, upstream schedule screening | Create or rename a saved schedule, add or remove a course |
+| TigerJunction | Catalog search, details, sections, terms, departments, comparisons, enrollment statistics, live section demand (enrollment, watcher counts, reserved seats), own schedules, upstream schedule screening | Create or rename a saved schedule, add or remove a course |
 | PrincetonCourses | Course evaluations, review summaries, instructor information | None |
 | TigerPath | Degree requirement trees, aggregate planning statistics, own four-year plan | Add or remove a course in a semester |
 
-There are 24 allowlisted read tools and 5 optional write tools. Whole-schedule
+There are 25 allowlisted read tools and 5 optional write tools. Whole-schedule
 deletion, seat alerts, TigerHub registration, Canvas, calendar access, and PI
 workspaces are excluded. A saved plan is not a transcript or actual enrollment.
 

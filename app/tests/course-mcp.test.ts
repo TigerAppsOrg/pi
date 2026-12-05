@@ -11,7 +11,7 @@ function fakeEngine() {
     async list(source) {
       // Deliberately overlapping catalogs and an unexpected destructive tool.
       return {
-        junction: [tool("search_courses"), tool("create_schedule"), tool("get_user_schedules"), tool("get_course_evaluations"), tool("delete_everything")],
+        junction: [tool("search_courses"), tool("create_schedule"), tool("get_user_schedules"), tool("get_course_demand"), tool("subscribe_to_snatch"), tool("unsubscribe_from_snatch"), tool("get_course_evaluations"), tool("delete_everything")],
         princetoncourses: [tool("get_course_evaluations"), tool("get_instructor")],
         path: [tool("get_requirement_tree"), tool("get_user_schedule"), tool("update_user_schedule")],
       }[source];
@@ -37,7 +37,7 @@ test("real MCP handshake exposes only allowlisted read tools from their designat
   const client = await connected([COURSE_READ], upstream);
   t.after(() => client.close());
   const catalog = await client.listTools();
-  assert.deepEqual(catalog.tools.map(t => t.name).sort(), ["search_courses", "get_user_schedules", "get_course_evaluations", "get_instructor", "get_requirement_tree", "get_user_schedule"].sort());
+  assert.deepEqual(catalog.tools.map(t => t.name).sort(), ["search_courses", "get_user_schedules", "get_course_demand", "get_course_evaluations", "get_instructor", "get_requirement_tree", "get_user_schedule"].sort());
   assert.ok(catalog.tools.every(t => t.annotations?.readOnlyHint));
   await client.callTool({ name: "get_course_evaluations", arguments: { code: "COS 217" } });
   assert.deepEqual(calls, [{ source: "princetoncourses", name: "get_course_evaluations", args: { code: "COS 217" } }]);
@@ -55,6 +55,20 @@ test("guessing a write or unlisted tool cannot bypass read-only authorization", 
     assert.equal((await client.callTool({ name, arguments: {} })).isError, true);
   }
   assert.equal(calls.length, 0);
+});
+
+test("get_course_demand is allowed read-only, seat alert subscriptions stay refused", async (t) => {
+  const { upstream, calls } = fakeEngine();
+  const client = await connected([COURSE_READ, PLAN_WRITE], upstream);
+  t.after(() => client.close());
+  const demand = (await client.listTools()).tools.find(t => t.name === "get_course_demand")!;
+  assert.equal(demand.annotations?.readOnlyHint, true);
+  await client.callTool({ name: "get_course_demand", arguments: { courseCode: "COS 226" } });
+  assert.deepEqual(calls, [{ source: "junction", name: "get_course_demand", args: { courseCode: "COS 226" } }]);
+  for (const name of ["subscribe_to_snatch", "unsubscribe_from_snatch"]) {
+    assert.equal((await client.callTool({ name, arguments: {} })).isError, true);
+  }
+  assert.equal(calls.length, 1);
 });
 
 test("explicit editing scope enables saved-plan tools but not enrollment or alerts", async (t) => {
