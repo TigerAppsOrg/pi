@@ -186,9 +186,6 @@
 .app-note.is-err {
   color: var(--ink-danger);
 }
-.app-note.is-good {
-  color: var(--ink-good);
-}
 
 .app-controls {
   display: flex;
@@ -219,12 +216,6 @@
 }
 .toggle[aria-busy="true"] {
   background: var(--hl-cyan);
-}
-
-.connect-inline {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
 }
 
 .desk-identity {

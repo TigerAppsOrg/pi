@@ -11,8 +11,7 @@ export type AppKey =
   | "snatch"
   | "tigerinbox"
   | "tigerdraw"
-  | "tigermenus"
-  | "gcal";
+  | "tigermenus";
 
 export type PiApp = {
   key: AppKey;
@@ -39,8 +38,6 @@ export type PiApp = {
   personal: boolean;
   /** App-specific explanation of the data PI can read. */
   dataAccessLabel?: string;
-  /** Which section of My apps this belongs under. */
-  kind: "app" | "calendar";
 };
 
 export const PI_APPS: PiApp[] = [
@@ -56,7 +53,6 @@ export const PI_APPS: PiApp[] = [
       "Draft next semester before it drafts you. Search the catalog, move sections around, and catch the clashes early.",
     ink: "cyan",
     personal: true,
-    kind: "app",
   },
   {
     key: "princetoncourses",
@@ -70,7 +66,6 @@ export const PI_APPS: PiApp[] = [
       "What do Princeton students really think of their classes? Ratings, instructor history, and the reviews in their own words.",
     ink: "orange",
     personal: false,
-    kind: "app",
   },
   {
     key: "path",
@@ -84,7 +79,6 @@ export const PI_APPS: PiApp[] = [
       "Where your degree actually stands. Requirement trees, a four-year plan, and the boxes still waiting to be ticked.",
     ink: "violet",
     personal: true,
-    kind: "app",
   },
   {
     key: "snatch",
@@ -98,7 +92,6 @@ export const PI_APPS: PiApp[] = [
       "Course registration did you dirty? Watch a full section and hear about it the moment a spot opens up.",
     ink: "pink",
     personal: true,
-    kind: "app",
   },
   {
     key: "tigerinbox",
@@ -115,7 +108,6 @@ export const PI_APPS: PiApp[] = [
       "Every residential-college and FreeFood email, deduplicated and searchable. Find the study break, the deadline, or who's hosting what — with a link to the original email.",
     ink: "lemon",
     personal: false,
-    kind: "app",
   },
   {
     key: "tigerdraw",
@@ -129,7 +121,6 @@ export const PI_APPS: PiApp[] = [
     detail: "Find and compare rooms, read student reviews, and see images and floor plans. PI can only read TigerDraw.",
     ink: "orange",
     personal: false,
-    kind: "app",
   },
   {
     key: "tigermenus",
@@ -147,22 +138,6 @@ export const PI_APPS: PiApp[] = [
     ink: "orange",
     personal: false,
     dataAccessLabel: "reads public dining menus",
-    kind: "app",
-  },
-  {
-    key: "gcal",
-    home: "https://calendar.google.com",
-    logo: "/logos/googlecalendar.svg",
-    glyph: "GC",
-    name: "Google Calendar",
-    mcpPath: "",
-    mcpUrl: "https://calendarmcp.googleapis.com/mcp/v1",
-    tagline: "your real calendar, read-only",
-    detail:
-      "The rest of your week, so a class never lands on top of practice. PI can read this calendar and can never change it.",
-    ink: "mint",
-    personal: true,
-    kind: "calendar",
   },
 ];
 
@@ -179,7 +154,6 @@ export type SoonApp = {
   blurb: string;
   /** Highlighter token for the lettermark tile. */
   ink: string;
-  kind: "app" | "calendar";
 };
 
 export const COMING_SOON: SoonApp[] = [
@@ -190,15 +164,6 @@ export const COMING_SOON: SoonApp[] = [
     blurb:
       "Good food and better people. Meet friends of friends at Princeton and beyond.",
     ink: "var(--hl-lemon)",
-    kind: "app",
-  },
-  {
-    key: "applecal",
-    name: "Apple Calendar (iCloud)",
-    lettermark: "AC",
-    blurb: "The same read-only look at your week, for everyone on iCloud.",
-    ink: "var(--hl-violet)",
-    kind: "calendar",
   },
 ];
 
@@ -209,12 +174,11 @@ export const CUSTOM_APP_SOON: SoonApp = {
   lettermark: "+",
   blurb: "Anything that speaks the same language as a TigerApp will plug in.",
   ink: "var(--hl-cyan)",
-  kind: "app",
 };
 
 /**
  * The wireframe switches TigerApps' own apps on by default; a student can
- * flip any of them off. Google Calendar stays off until its consent round-trip.
+ * flip any of them off.
  */
 export const DEFAULT_APPS: AppKey[] = [
   "junction",
@@ -312,15 +276,11 @@ export function toolOwner(base: string, servedBy: AppKey | null): AppKey | null 
 }
 
 /**
- * Apps PI can genuinely read right now. Google Calendar counts only once its
- * consent round-trip has finished, so no surface claims a connection the
- * student hasn't granted yet.
+ * Saved settings can name an app PI has since dropped, so anything read back
+ * from storage passes through here.
  */
-export function countConnected(
-  apps: AppKey[],
-  opts: { gcalReady?: boolean } = {}
-): number {
-  return apps.filter((a) => a !== "gcal" || opts.gcalReady === true).length;
+export function knownApps(apps: AppKey[]): AppKey[] {
+  return apps.filter((key) => PI_APPS.some((a) => a.key === key));
 }
 
 export const DEFAULT_ENGINE_BASE = "https://junction-engine.tigerapps.org";

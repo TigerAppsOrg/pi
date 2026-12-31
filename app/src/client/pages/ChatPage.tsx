@@ -83,10 +83,6 @@ const SUGGESTIONS: Array<{ needs: AppKey; text: string }> = [
   },
   { needs: "junction", text: "Does anything in my schedule collide?" },
   {
-    needs: "gcal",
-    text: "Would a 10am section clash with anything on my calendar?",
-  },
-  {
     needs: "princetoncourses",
     text: "What did people actually say about COS 226?",
   },
@@ -103,10 +99,6 @@ const OFFERS: Array<{ key: AppKey; line: string }> = [
     key: "path",
     line: "TigerPath would let PI answer what's actually left before you graduate.",
   },
-  {
-    key: "gcal",
-    line: "Google Calendar would let PI plan around what's already in your week.",
-  },
 ];
 
 /** One placeholder per chat, picked from the id so it never shuffles mid-chat. */
@@ -119,7 +111,6 @@ const PLACEHOLDERS = [
 /** The slice of the agent's state a chat listens to (see PiState on the server). */
 type ChatAgentState = {
   connectError?: string;
-  gcalReady?: boolean;
   usage?: UsageStatus;
 };
 
@@ -153,11 +144,8 @@ function ChatBody({
 }: ChatPageProps & { skipHistory: boolean }) {
   // The server flags a turn that ran without its TigerApps and names them. To
   // a student that's the same failure as a setup push that didn't land, so
-  // both light the one strip below. `gcalReady` rides along on the same state:
-  // only the desk knows whether Google actually handed the calendar over, and
-  // a consent card must not call it on until it has.
+  // both light the one strip below.
   const [engineNote, setEngineNote] = useState<string | null>(null);
-  const [gcalReady, setGcalReady] = useState(false);
   /** Why answers changed: restricted model choices, or nothing left this week. */
   const [usageNote, setUsageNote] = useState<string | null>(null);
   const agent = useAgent({
@@ -165,7 +153,6 @@ function ChatBody({
     name: userInstance(identity.netid, chatId),
     onStateUpdate: (state: ChatAgentState | null) => {
       setEngineNote(state?.connectError ?? null);
-      setGcalReady(state?.gcalReady === true);
       setUsageNote(state?.usage ? limitNote(state.usage) : null);
     },
   });
@@ -387,13 +374,6 @@ function ChatBody({
       : [...settings.apps, app];
     settingsRef.current = { ...settings, apps };
     savePrefs(identity.netid, { apps, model: settings.model });
-    // Google Calendar takes a second yes, Google's own, and only My apps can
-    // ask for it. The switch alone would leave PI reaching for a calendar it
-    // still can't read, so walk the student over instead of reporting success.
-    if (app === "gcal") {
-      navigate("/apps");
-      return;
-    }
     send(`I turned on ${appDisplayName(app)}, go ahead.`);
   }
 
@@ -559,7 +539,6 @@ function ChatBody({
                     time={messageTime(m, stamps)}
                     answered={i < lastUserIndex || pending.length > 0}
                     enabledApps={settings.apps}
-                    gcalReady={gcalReady}
                     actionsDisabled={busy || busyAction != null}
                     isLastAssistant={m.id === lastAssistantId}
                     running={busyAction?.id === m.id ? busyAction.kind : null}
@@ -781,7 +760,7 @@ function HomeNotes({
       )}
 
       <p className="home-privacy">
-        PI only uses data from the apps and calendars{" "}
+        PI only uses data from the apps{" "}
         <span className="hand-underline">you approve of</span>.
       </p>
       <button className="btn btn-ghost btn-sm" onClick={() => navigate("/apps")}>
@@ -970,7 +949,6 @@ function Turn({
   time,
   answered,
   enabledApps,
-  gcalReady,
   actionsDisabled,
   isLastAssistant,
   running,
@@ -986,8 +964,6 @@ function Turn({
   /** True once the student has spoken again, which settles any open card. */
   answered: boolean;
   enabledApps: AppKey[];
-  /** Whether the desk actually holds Google tokens. */
-  gcalReady: boolean;
   actionsDisabled: boolean;
   isLastAssistant: boolean;
   running: BusyAction["kind"] | null;
@@ -1090,21 +1066,13 @@ function Turn({
       }
       const request = parseAppRequest(part);
       if (request) {
-        // The calendar is on only once Google has handed it over: the local
-        // switch is half the yes, and the desk holds the other half.
-        const on =
-          request.app === "gcal"
-            ? enabledApps.includes("gcal") && gcalReady
-            : enabledApps.includes(request.app);
+        const on = enabledApps.includes(request.app);
         return (
           <Consent
             key={i}
             request={request}
             settled={answered || on}
             alreadyOn={on}
-            halfGranted={
-              request.app === "gcal" && !on && enabledApps.includes("gcal")
-            }
             onGrant={onGrant}
             onDecline={() =>
               onReply(
@@ -1341,22 +1309,17 @@ function Consent({
   request,
   settled,
   alreadyOn,
-  halfGranted,
   onGrant,
   onDecline,
 }: {
   request: AppRequest;
   settled: boolean;
   alreadyOn: boolean;
-  /** Switched on, but Google never finished handing the calendar over. */
-  halfGranted: boolean;
   onGrant: (app: AppKey) => void;
   onDecline: () => void;
 }) {
   const app = PI_APPS.find((a) => a.key === request.app);
   if (!app) return null;
-  // The calendar is the one app a switch can't finish on its own.
-  const needsGoogle = request.app === "gcal";
   return (
     <div
       className={`consent-card${settled ? " settled" : ""}`}
@@ -1369,25 +1332,12 @@ function Consent({
         <p className="title">
           {alreadyOn
             ? `${app.name} is on`
-            : halfGranted
-              ? `${app.name} still needs Google`
-              : `Turn on ${app.name}?`}
+            : `Turn on ${app.name}?`}
         </p>
         {!settled && (
           <p className="why">
-            {halfGranted ? (
-              <>
-                It&rsquo;s switched on here, but Google hasn&rsquo;t handed the
-                calendar over yet. That last step lives in My apps.
-              </>
-            ) : (
-              <>
-                PI needs this to {request.reason || `use ${app.name}`}.{" "}
-                {needsGoogle
-                  ? "Google has to say yes too, so this opens My apps."
-                  : "You can switch it off anytime in the app library."}
-              </>
-            )}
+            PI needs this to {request.reason || `use ${app.name}`}. You can
+            switch it off anytime in the app library.
           </p>
         )}
       </div>
@@ -1400,11 +1350,7 @@ function Consent({
             className="btn btn-fill btn-sm"
             onClick={() => onGrant(request.app)}
           >
-            {halfGranted
-              ? "finish in My apps"
-              : needsGoogle
-                ? "set it up"
-                : "turn on"}
+            turn on
           </button>
         </div>
       )}

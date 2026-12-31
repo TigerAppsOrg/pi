@@ -100,8 +100,7 @@ export function SignInPage({
         )}
 
         <p className="privacy">
-          PI only reads the TigerApps you switch on. Google Calendar stays
-          read-only, and only after you say yes.
+          PI only reads the TigerApps you switch on.
         </p>
         <p className="footnote">
           princeton.edu accounts only. Your NetID comes straight from the

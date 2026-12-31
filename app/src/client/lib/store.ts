@@ -3,6 +3,7 @@ import {
   COVERED_BY_JUNCTION,
   DEFAULT_APPS,
   DEFAULT_MODEL,
+  knownApps,
   resolveModel,
   type AppKey,
   type PiModel,
@@ -98,6 +99,7 @@ function getPrefs(netid: string): Prefs {
       let merged: Prefs = { ...DEFAULT_PREFS, ...stored };
       // A retired model choice (e.g. the old "campus") falls back to default.
       merged.model = resolveModel(merged.model);
+      merged.apps = knownApps(merged.apps);
       if (raw) {
         merged = migrate(stored, merged);
         // Written back straight away, stamp and all: a migration that reruns

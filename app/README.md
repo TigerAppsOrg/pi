@@ -73,14 +73,6 @@ browser (React + useAgentChat over WebSocket)
   full-page weekly Planner, an Agenda, and My apps. Design system in
   `src/client/styles.css`; official TigerApps logos in `public/logos/`.
 
-- **Google Calendar**: connects to Google's hosted Calendar MCP server with
-  read-only scopes via OAuth (`src/server/gcal.ts`). The client is
-  pre-registered in Google Cloud; consent runs once from *My apps* against
-  the user's desk DO, which stores the tokens and shares them with that
-  user's chats. Requires the `GOOGLE_OAUTH_CLIENT_ID` var, the
-  `GOOGLE_OAUTH_CLIENT_SECRET` secret, and an authorized redirect URI of
-  `<origin>/oauth/google/callback` on the OAuth client.
-
 ## Develop
 
 TigerDraw uses its own read-only MCP companion in the TigerDraw repository.
@@ -129,9 +121,13 @@ CAS needs no client ID, tenant ID, or client secret. The old Entra and OIT
 directory credentials are no longer read and can be removed from the Worker
 after deployment. Keep the existing `SESSION_SECRET` configured.
 
-Config knobs (in `wrangler.jsonc`): `ENGINE_MCP_BASE` (engine base URL) and
-the optional `ENGINE_MCP_TOKEN` secret if the engine ever requires a bearer
-token.
+Config knob (in `wrangler.jsonc`): `ENGINE_MCP_BASE` (engine base URL). The
+engine only answers services holding a token, so course tools also need the
+`ENGINE_MCP_TOKEN` secret, one of the tokens in the engine's `MCP_ACCESS_TOKEN`:
+
+```bash
+npx wrangler secret put ENGINE_MCP_TOKEN
+```
 
 ## Notes
 

@@ -72,10 +72,8 @@ Required deployment configuration
   Wrangler also supports provisioning at deployment when the deploy credential
   has the required KV permissions. Reuse the namespace on later deploys.
 - `ENGINE_MCP_BASE` selects the trusted TigerApps backend. `ENGINE_MCP_TOKEN` is
-  sent only to that backend. Production must enforce its service credential
-  before trusting `x-user-netid`, and must enforce ownership for schedule IDs.
-  This connector authenticates its own callers. It does not secure a separately
-  exposed engine that accepts arbitrary identity headers.
+  required and sent only to that backend. The engine trusts `x-user-netid` only
+  from a caller holding that token, and enforces ownership for schedule IDs.
 
 The Worker routes `/mcp`, `/connect/*`, and OAuth discovery before SPA assets.
 Ordinary PI routes do not depend on connector KV lookups. MCP requests never
