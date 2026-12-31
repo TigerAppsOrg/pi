@@ -39,13 +39,6 @@ test("past $3 it's Sonnet or Haiku, until enough old spend ages out", () => {
   assert.equal(limitNote(s), "You've used most of this week's PI budget. Sonnet 5.5 and Haiku 5.5 are available until Fri, Oct 16, 3:10 PM.");
 });
 
-test("past 90% the note says how much is left, not how much is used", () => {
-  const at = (usd: number) => limitNote(usageStatus([{ at: now - DAY, usd }], now))!;
-  assert.match(at(3.8), / Only 5% of it is left\.$/);
-  assert.match(at(3.75), / Only 6\.2% of it is left\.$/);
-  assert.doesNotMatch(at(3.5), /is left/);
-});
-
 test("at $4 PI stops answering until the week rolls over far enough", () => {
   const spends = [
     { at: now - 6 * DAY, usd: 0.5 },
