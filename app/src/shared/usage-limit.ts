@@ -127,9 +127,11 @@ export function limitNote(status: UsageStatus): string | null {
       : "You've used this week's PI allowance.";
   }
   if (status.tier === 2) {
-    return when
+    const note = when
       ? `You've used most of this week's PI budget. Sonnet 5.5 and Haiku 5.5 are available until ${when}.`
       : "You've used most of this week's PI budget. Sonnet 5.5 and Haiku 5.5 are available for now.";
+    // Warn before the hard stop, so it doesn't arrive in the middle of a chat.
+    return status.percentUsed >= 90 ? `${note} Only ${status.percentUsed}% of it is left.` : note;
   }
   return null;
 }
