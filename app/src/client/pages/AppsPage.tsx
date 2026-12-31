@@ -4,23 +4,18 @@ import {
   CUSTOM_APP_SOON,
   MASTER_RESTORE_APPS,
   PI_APPS,
-  countConnected,
+  knownApps,
   type AppKey,
   type PiApp,
   type PiSettings,
   type SoonApp,
 } from "../../shared/apps";
-import { IconCheck, IconExternal } from "../components/Icons";
+import { IconExternal } from "../components/Icons";
 import { signOut, type Identity } from "../lib/auth";
 import { friendlyError, rawError, useDesk } from "../lib/desk";
 import { readAppStash, savePrefs, writeAppStash } from "../lib/store";
 import { APP_INK } from "../lib/tools";
 import "../styles/desk.css";
-
-const ENGINE_APPS = PI_APPS.filter((a) => a.kind === "app");
-const CALENDAR_APPS = PI_APPS.filter((a) => a.kind === "calendar");
-const SOON_APPS = COMING_SOON.filter((a) => a.kind === "app");
-const SOON_CALENDARS = COMING_SOON.filter((a) => a.kind === "calendar");
 
 export function AppsPage({
   identity,
@@ -35,19 +30,14 @@ export function AppsPage({
     null
   );
   const [noLogo, setNoLogo] = useState<AppKey[]>([]);
-  const [callbackError] = useState(() => {
-    const err = new URLSearchParams(location.search).get("error");
-    if (err) history.replaceState(null, "", "/apps");
-    return err;
-  });
 
   // Settings pushes go one at a time: two quick flips would otherwise land on
   // the server in whichever order they finished, not the order they were made.
   const chain = useRef<Promise<unknown>>(Promise.resolve());
   const retryRef = useRef<PiSettings | null>(null);
 
-  // Reconcile connections on arrival so statuses and any pending Google
-  // consent link are current, not left over from the last visit.
+  // Reconcile connections on arrival so statuses are current, not left over
+  // from the last visit.
   useEffect(() => {
     void desk.ensureSetup().catch((err) => {
       setSaveError({
@@ -86,37 +76,24 @@ export function AppsPage({
     apply({ ...settings, apps }, key);
   }
 
-  const engineOn = ENGINE_APPS.map((a) => a.key).filter((k) =>
-    settings.apps.includes(k)
-  );
 
   function toggleAll() {
-    if (engineOn.length > 0) {
-      writeAppStash(identity.netid, engineOn);
-      const apps = settings.apps.filter(
-        (a) => !ENGINE_APPS.some((e) => e.key === a)
-      );
-      apply({ ...settings, apps }, "all");
+    if (settings.apps.length > 0) {
+      writeAppStash(identity.netid, settings.apps);
+      apply({ ...settings, apps: [] }, "all");
       return;
     }
     // Flipping the switch back on restores what the student had, never more
     // than that: with nothing stashed it falls back to TigerJunction alone
     // (MASTER_RESTORE_APPS, not the default hand), so one switch can't stand
     // in for four separate yeses and hand PI apps that read personal data.
-    const stashed = readAppStash(identity.netid).filter((k) =>
-      ENGINE_APPS.some((e) => e.key === k)
-    );
+    const stashed = knownApps(readAppStash(identity.netid));
     const restore = stashed.length > 0 ? stashed : MASTER_RESTORE_APPS;
-    const apps = [...new Set([...settings.apps, ...restore])];
-    apply({ ...settings, apps }, "all");
+    apply({ ...settings, apps: restore }, "all");
   }
-
-  const gcalReady = desk.deskState?.gcalReady === true;
-  const connected = countConnected(settings.apps, { gcalReady });
 
   function rowFor(app: PiApp) {
     const on = settings.apps.includes(app.key);
-    const authUrl = on ? desk.deskState?.authUrls?.[app.key] : undefined;
     const err = on ? desk.deskState?.appErrors?.[app.key] : undefined;
     return (
       <AppRow
@@ -137,17 +114,6 @@ export function AppsPage({
             // to do. Running it through friendlyError would match none of its
             // phrasing and replace it with something vaguer.
             <span className="app-note is-err">{err}</span>
-          ) : authUrl ? (
-            <span className="app-note">
-              <span>One step left: Google has to say yes too.</span>
-              <a className="btn btn-ink btn-sm connect-inline" href={authUrl}>
-                Continue with Google
-              </a>
-            </span>
-          ) : app.key === "gcal" && on && gcalReady ? (
-            <span className="app-note is-good">
-              <IconCheck size={14} /> your calendar is linked
-            </span>
           ) : null
         }
       />
@@ -175,9 +141,9 @@ export function AppsPage({
 
           <div className="master-switch">
             <button
-              className={engineOn.length > 0 ? "toggle on" : "toggle"}
+              className={settings.apps.length > 0 ? "toggle on" : "toggle"}
               role="switch"
-              aria-checked={engineOn.length > 0}
+              aria-checked={settings.apps.length > 0}
               aria-label="app connectivity"
               aria-busy={pending === "all"}
               disabled={pending === "all"}
@@ -186,19 +152,11 @@ export function AppsPage({
             <span>
               <span className="master-label">app connectivity</span>
               <span className="footnote">
-                One switch for all of them. {connected} connected right now.
+                One switch for all of them. {settings.apps.length} connected right now.
               </span>
             </span>
           </div>
         </header>
-
-        {callbackError && (
-          <div className="sticky-note page-note" title={callbackError}>
-            <span className="lead">that didn't finish. </span>
-            Google didn't hand your calendar over. Switch it off and back on for
-            a fresh link, then try once more.
-          </div>
-        )}
 
         {saveError && (
           <div className="card-error page-note" title={saveError.raw}>
@@ -217,8 +175,8 @@ export function AppsPage({
             TigerApps
           </h2>
           <ul className="app-list two-up">
-            {ENGINE_APPS.map(rowFor)}
-            {SOON_APPS.map((soon) => (
+            {PI_APPS.map(rowFor)}
+            {COMING_SOON.map((soon) => (
               <SoonRow key={soon.key} soon={soon} />
             ))}
           </ul>
@@ -226,19 +184,6 @@ export function AppsPage({
             The arrow opens the app itself. That only works for apps TigerApps
             builds.
           </p>
-        </section>
-
-        <section className="desk-section" aria-labelledby="calendars-heading">
-          <h2 id="calendars-heading">
-            My <span className="ink-word swipe v2">Calendars</span>
-          </h2>
-          <hr className="hand-rule" />
-          <ul className="app-list two-up">
-            {CALENDAR_APPS.map(rowFor)}
-            {SOON_CALENDARS.map((soon) => (
-              <SoonRow key={soon.key} soon={soon} />
-            ))}
-          </ul>
         </section>
 
         <section className="desk-section" aria-labelledby="byo-heading">
