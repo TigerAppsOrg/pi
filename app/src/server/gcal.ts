@@ -14,6 +14,9 @@ export const GCAL_SCOPES = [
   "https://www.googleapis.com/auth/calendar.events.readonly",
 ];
 
+/** The Google Calendar connection's id, which is also its key in PI_APPS. */
+export const GCAL_SERVER_ID = "gcal";
+
 export const GCAL_CALLBACK_PATH = "/oauth/google/callback";
 
 /** Where a user's Google tokens live — the desk DO, shared by their chats. */
@@ -27,6 +30,11 @@ export type GcalTokenStore = {
  * dynamic-registration provider in three ways: a pre-registered client, a
  * fixed redirect URI (Google requires exact matches), and token persistence
  * delegated to the user's desk DO so consent happens once, not per chat.
+ *
+ * The Agents SDK attaches one of these to every app connection, not only
+ * Google's. The transport would send its token to whichever server it talks
+ * to, and answer a 401 by posting the refresh token and client secret to that
+ * server's own token endpoint. So for any other app it holds no credentials.
  */
 export class GoogleOAuthProvider extends DurableObjectOAuthClientProvider {
   constructor(
@@ -41,6 +49,10 @@ export class GoogleOAuthProvider extends DurableObjectOAuthClientProvider {
     // which Google doesn't do — and its clientId getter THROWS when unset,
     // killing the auth leg inside saveCodeVerifier. Pin it up front.
     this.clientId = client.client_id;
+  }
+
+  private isGoogle(): boolean {
+    return this.serverId === GCAL_SERVER_ID;
   }
 
   override get redirectUrl(): string {
@@ -58,6 +70,11 @@ export class GoogleOAuthProvider extends DurableObjectOAuthClientProvider {
 
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   override async clientInformation(): Promise<any> {
+    if (!this.isGoogle()) {
+      // Reached only after a 401. These apps take PI's own token in a header, so
+      // there is no sign-in to start: fail the connection instead.
+      throw new Error(`401 unauthorized: ${this.serverId} rejected PI's credentials`);
+    }
     return { ...this.client };
   }
 
@@ -67,6 +84,7 @@ export class GoogleOAuthProvider extends DurableObjectOAuthClientProvider {
 
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   override async tokens(): Promise<any> {
+    if (!this.isGoogle()) return undefined;
     return (await this.tokenStore.get()) ?? undefined;
   }
 

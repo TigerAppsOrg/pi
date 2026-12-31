@@ -1,6 +1,7 @@
 # Copy to .dev.vars and fill in. `wrangler types` reads this file so these
 # optional secrets show up on Env.
 ANTHROPIC_API_KEY=""
+# Required for course tools: one of the tokens in MCP_ACCESS_TOKEN on the TigerJunction engine.
 ENGINE_MCP_TOKEN=""
 # Princeton CAS needs no client secret. Set a long random string to sign
 # sessions and pending login cookies (use a separate value for local dev).

@@ -1092,8 +1092,8 @@ export class Pi extends Think<Env, PiState> {
 
   /**
    * Google pre-registers its OAuth client, so the SDK's dynamic-registration
-   * provider is replaced with one carrying our client credentials. Engine
-   * connections never 401, so this provider is inert for them.
+   * provider is replaced with one carrying our client credentials. Every app
+   * connection gets one, but it only hands them to Google (see gcal.ts).
    */
   override createMcpOAuthProvider(_callbackUrl: string): AgentMcpOAuthProvider {
     // The redirect URI is fixed — Google requires an exact pre-registered match.
