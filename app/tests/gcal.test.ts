@@ -54,7 +54,9 @@ for (const headers of [{}, { authorization: "Bearer pi-token" }] as Record<strin
     assert.ok(sent.length > 0);
     for (const request of sent) assert.doesNotMatch(request, SECRETS);
     // Fails as a refused connection, not as a sign-in the student should finish.
-    assert.match(error?.message ?? "", /401 unauthorized/);
+    assert.match(error?.message ?? "", /unauthorized/);
+    // The Agents SDK takes either of these to mean "waiting for sign-in".
+    assert.doesNotMatch(error?.message ?? "", /401|Unauthorized/);
     assert.equal(oauth.authUrl, undefined);
   });
 }

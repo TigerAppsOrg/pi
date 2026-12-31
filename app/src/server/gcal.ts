@@ -72,8 +72,10 @@ export class GoogleOAuthProvider extends DurableObjectOAuthClientProvider {
   override async clientInformation(): Promise<any> {
     if (!this.isGoogle()) {
       // Reached only after a 401. These apps take PI's own token in a header, so
-      // there is no sign-in to start: fail the connection instead.
-      throw new Error(`401 unauthorized: ${this.serverId} rejected PI's credentials`);
+      // there is no sign-in to start: fail the connection instead. The wording
+      // matters. The SDK reads "401" or "Unauthorized" in a message as "waiting
+      // for sign-in" and drops it; connectFailure looks for "unauthorized".
+      throw new Error(`unauthorized: ${this.serverId} rejected PI's credentials`);
     }
     return { ...this.client };
   }
